@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Animation Sheet Editor</title>
+<style>
+:root{--bg:#f6f5f1;--panel:#fff;--text:#1d1d1b;--muted:#6b6a64;--line:#d9d7cf;--ok:#1a7f4b;--bad:#b3261e;--c1:#dcdad2;--c2:#efeee9;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151517;--panel:#1f1f23;--text:#ecebe6;--muted:#9a998f;--line:#34343a;--ok:#4cc38a;--bad:#ff7b72;--c1:#2a2a2f;--c2:#34343a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151517;--panel:#1f1f23;--text:#ecebe6;--muted:#9a998f;--line:#34343a;--ok:#4cc38a;--bad:#ff7b72;--c1:#2a2a2f;--c2:#34343a;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1300px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.row{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.col{display:grid;gap:16px;min-width:0}
+@media(max-width:900px){.row{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:0 0 8px}
+.sub,.hint{color:var(--muted);font-size:13px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:13px;margin-top:8px}
+.ctl label{display:flex;gap:6px;align-items:center}
+button,label.btn{font:inherit;font-size:13px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+input:not([type=checkbox]):not([type=range]):not([type=color]),select{font:inherit;font-size:13px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+input[type=number]{width:4.5em}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:13px}
+.status{font-size:13px;margin-top:8px;font-weight:600}.status.ok{color:var(--ok)}.status.bad{color:var(--bad)}
+.ed{position:relative;background:#23252b;border:2px solid var(--line);border-radius:8px;height:55vh;min-height:300px;overflow:auto;resize:vertical}
+.ed:has(textarea.bad){border-color:var(--bad)}.ed:has(textarea.good){border-color:var(--ok)}
+.ed-in{position:relative;width:fit-content}
+.ed pre,.ed textarea{margin:0;font:12px/14px ui-monospace,Menlo,Consolas,monospace;letter-spacing:0;white-space:pre;padding:8px;border:0;border-radius:0;tab-size:4}
+.ed pre{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:#4a4e57}
+.ed textarea{position:relative;display:block;min-height:0;resize:none;overflow:hidden;background:transparent;color:transparent;caret-color:#f2f2ee}
+.ed textarea::selection{background:rgba(120,160,255,.45);color:transparent}
+.tt{color:#4a4e57}.tx{color:#ff7b72;text-decoration:underline wavy}
+.pal{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}
+.swrow{display:flex;gap:12px;overflow-x:auto;flex:1;min-width:0;padding:10px 8px;scrollbar-width:thin}
+.swc{position:relative;flex:none}
+.swc .x{position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;padding:0;font:600 11px/16px system-ui,sans-serif;text-align:center;background:var(--panel);color:var(--text);border:1px solid var(--line)}
+.sw{width:36px;height:36px;border-radius:8px;border:2px solid var(--line);font:600 14px ui-monospace,Menlo,Consolas,monospace;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.sw.on{outline:3px solid #4a7dff;outline-offset:2px}
+.sw.tr,.wrap{background-image:conic-gradient(var(--c1) 25%,var(--c2) 0 50%,var(--c1) 0 75%,var(--c2) 0);background-size:12px 12px}
+#addc,#fillbox{flex:none;white-space:nowrap}
+.addbox{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.addbox[hidden]{display:none}
+#nc{width:3em;text-align:center}#nh{width:8em}
+.addbox input[type=color]{width:36px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.stage{overflow:auto;max-height:50vh;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);display:flex}
+.wrap{margin:auto;line-height:0;background-size:16px 16px}
+canvas{image-rendering:pixelated;display:block}
+#cv{touch-action:none;cursor:crosshair}
+.anim{display:flex;justify-content:center;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:auto}
+#wrap{position:relative}
+#bo{position:absolute;pointer-events:none;border:1px solid #4a7dff;box-shadow:0 0 0 1px rgba(255,255,255,.7);display:none}
+.mode.on,.selb.on{background:#4a7dff;color:#fff;border-color:#4a7dff}.selb.on:disabled{opacity:.8}
+.scl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 16px;width:100%}
+.scr{display:flex;gap:8px;align-items:center;justify-content:space-between}.scc{display:flex;gap:6px;align-items:center}
+.key{min-width:3.4em;font:600 13px ui-monospace,Menlo,Consolas,monospace}
+.key.on{background:#4a7dff;color:#fff;border-color:#4a7dff}
+</style>
+</head>
+<body>
+<main>
+<section class="card">
+  <h1>Animation Sheet Editor</h1>
+  <p class="sub" style="margin:0">One long sheet: frames sit side by side in the text. Set the frame width and the editor slices the sheet into frames.</p>
+  <div class="ctl">
+    <label>Frame width <input type="number" id="fw" min="1" value="64"></label>
+    <span id="finfo" class="hint"></span>
+    <label>Total frames <input type="number" id="tf" min="1" max="64" value="8"></label>
+    <button id="setn" title="Adds blank (transparent) frames at the end, or removes frames from the end">Set frame count</button>
+    <label><input type="checkbox" id="auto" checked> Auto-fill blank frames when I paste a single frame</label>
+  </div>
+  <div class="ctl">
+    <span>Copy frame</span><input type="number" id="cf" min="1" value="1"><span>to frame</span><input type="number" id="ct" min="1" value="2">
+    <button id="cp" title="Overwrites the target frame with the source frame">Copy</button>
+    <span class="hint">Select the colour tools in the sprite viewer. Clicking a frame there selects it.</span>
+  </div>
+</section>
+<div class="row">
+<section class="card">
+  <h2>Text</h2>
+  <div class="ed" id="ed"><div class="ed-in"><pre id="hl" aria-hidden="true"></pre><textarea id="src" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off"></textarea></div></div>
+  <div class="status" id="status"></div>
+  <div class="bar">
+    <button id="undo" disabled title="Ctrl/Cmd+Z">Undo</button><button id="redo" disabled title="Ctrl/Cmd+Shift+Z or Ctrl+Y">Redo</button>
+    <button id="sample">Load sample</button><button id="copy">Copy text</button><button id="clear">Clear</button>
+    <span>New blank (frame <input type="number" id="bw" min="1" max="256" value="16" aria-label="Frame width"> × <input type="number" id="bh" min="1" max="256" value="16" aria-label="Height">, <input type="number" id="bn" min="1" max="64" value="4" aria-label="Frames"> frames) <button id="newb">Create</button></span>
+  </div>
+</section>
+<div class="col">
+<section class="card">
+  <h2>Sprite sheet</h2>
+  <div class="bar" style="margin:0 0 8px">
+    <button class="mode on" data-m="paint" title="Click or drag to paint with the selected colour">Paint</button>
+    <button class="mode" data-m="fill" title="Click a pixel to fill its connected area inside one frame">Fill</button>
+    <button class="mode" data-m="select" title="Drag a box to select its non-transparent pixels, then drag inside the box to move them. Esc clears.">Select</button>
+    <button class="mode" data-m="pick" title="Click a pixel to pick up its colour">Eyedropper</button>
+    <button class="selb" id="selMir" disabled title="Flip the selected pixels left-to-right inside the selection box">Mirror sel.</button>
+    <button class="selb" id="selCopy" disabled title="Make the selection a copy: the next move leaves the original behind">Copy sel.</button>
+    <button class="selb" id="wandB" disabled title="Select tool option: click a pixel to select its connected area of the same colour (inside one frame)">Magic select</button>
+    <button class="selb" id="slockB" disabled title="Select tool option: keep the selection when you switch to Paint/Fill and only allow drawing inside it. Esc or choosing Select again removes it.">Lock to selection</button>
+    <label>Brush <input type="range" id="bs" min="0" max="10" value="0"> <span id="bv">1×1</span></label>
+    <button class="selb" id="lockb" title="Alpha lock: paint and fill only change pixels that are already coloured">Alpha lock</button>
+    <button id="scbtn" title="View and change keyboard shortcuts">Shortcuts</button>
+  </div>
+  <div class="addbox" id="scbox" hidden>
+    <div class="hint" style="width:100%">Click a key box, then press the new key (single keys only). Esc cancels · Backspace clears. Undo/redo stay on Ctrl/Cmd+Z.</div>
+    <div class="scl" id="scl"></div>
+    <button id="screset">Reset defaults</button><span class="status bad" id="scm" style="margin:0"></span>
+  </div>
+  <div class="pal"><span class="hint">Paint with:</span><div class="swrow" id="swrow"></div>
+    <button id="addc" title="Add a new colour">+ Color</button></div>
+  <div class="addbox" id="addbox" hidden>
+    <label>Character <input id="nc" maxlength="1" autocomplete="off" spellcheck="false"></label>
+    <label>Hex code <input id="nh" value="#c0392b" autocomplete="off" spellcheck="false"></label>
+    <input type="color" id="np" value="#c0392b" aria-label="Pick a colour">
+    <button id="nadd">Add</button><button id="ncancel">Cancel</button>
+    <span class="status bad" id="nerr" style="margin:0"></span></div>
+  <div class="stage" id="stage"><div class="wrap" id="wrap"><canvas id="cv" width="1" height="1"></canvas><div id="bo"></div></div></div>
+  <div class="bar">
+    <label class="btn"><input type="checkbox" id="fit" checked> Fit</label>
+    <label>Zoom <input type="range" id="zoom" min="1" max="24" value="6"> <span id="zv">6×</span></label>
+    <label class="btn"><input type="checkbox" id="grid" checked> Grid + frame lines</label>
+    <label class="btn" title="Show a faint tinted ghost of the neighbouring frame under the current one"><input type="checkbox" id="onion"> Onion skin</label>
+    <select id="onionm" aria-label="Onion skin frames"><option value="prev">Previous frame</option><option value="next">Next frame</option><option value="both">Both</option></select>
+    <span id="dlbox" hidden>Export <select id="exp"><option value="1">1×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="16">16×</option></select>
+      <button id="dl">Sheet PNG</button> <button id="dlf">Frame PNG</button></span>
+  </div>
+</section>
+<section class="card">
+  <h2>Animation sampler</h2>
+  <div class="anim"><div class="wrap" style="background-size:16px 16px"><canvas id="av" width="1" height="1"></canvas></div></div>
+  <div class="bar">
+    <button id="prevf">◀</button><button id="play">▶ Play</button><button id="nextf">▶|</button>
+    <label>Speed <input type="range" id="fps" min="1" max="30" value="8"> <span id="fv">8 fps</span></label>
+    <span id="flab" class="hint"></span>
+  </div>
+</section>
+</div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const COLORS={'#':'#111111','o':'#f2f2ee','g':'#6b6b6b','l':'#b4b4b0'};
+const src=$('src'),st=$('status'),cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage'),av=$('av'),actx=av.getContext('2d');
+let last=null,tool='#',cur=0,timer=0,rows=null,dirty=false,painting=false,px=0,py=0,mode='paint',sel=null,mq=null,mv=null,br=0,lock=false,slock=false,wand=false;
+const FW=()=>Math.max(1,Math.min(1024,+$('fw').value||1));
+const NF=()=>last?Math.max(1,Math.floor(last.W/FW())):1;
+const SAMPLE=(()=>{const R=[];for(let y=0;y<8;y++){let r='';for(let f=0;f<3;f++)for(let x=0;x<8;x++){const b=1+f*2;r+=(x>=2&&x<=5&&y>=b&&y<b+3)?(x===2||x===5||y===b||y===b+2?'#':'o'):'.'}R.push(r)}return R.join('\n')})();
+
+/* ---------- parsing & text colouring ---------- */
+function parse(t){
+  const r=t.replace(/\r/g,'').split('\n');while(r.length&&r[r.length-1]==='')r.pop();
+  if(!r.length)return{empty:true};
+  const c={};r.forEach(x=>c[x.length]=(c[x.length]||0)+1);
+  const W=+Object.keys(c).sort((a,b)=>c[b]-c[a]||b-a)[0],badRows=[],badChars=[];
+  r.forEach((x,i)=>{if(x.length!==W)badRows.push([i+1,x.length])});
+  r.forEach((x,y)=>{for(let i=0;i<x.length;i++){const k=x[i];if(k!=='.'&&!COLORS[k])badChars.push([y+1,i+1,k])}});
+  return{rows:r,W,H:r.length,badRows,badChars};
+}
+function lumOf(h){const n=parseInt(h.slice(1),16);return .299*(n>>16)+.587*((n>>8)&255)+.114*(n&255)}
+function spanAttr(c){if(c==='.')return 'class="tt"';const h=COLORS[c];if(!h)return 'class="tx"';return 'style="color:'+h+(lumOf(h)<60?';background:rgba(255,255,255,.3)':'')+'"'}
+const hlEl=$('hl');
+function renderHl(){
+  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let h='',run='',c=null;
+  const flush=()=>{if(run){h+=c==='\n'?esc(run):`<span ${spanAttr(c)}>${esc(run)}</span>`;run=''}};
+  for(const ch of src.value.replace(/\r/g,'')){if(ch!==c){flush();c=ch}run+=ch}
+  flush();hlEl.innerHTML=h;sizeEd();
+}
+function sizeEd(){
+  const box=$('ed'),lines=src.value.split('\n');let m=0;for(const l of lines)if(l.length>m)m=l.length;
+  src.style.minWidth=box.clientWidth+'px';src.style.width='calc('+(m+1)+'ch + 16px)';
+  src.style.height=Math.max(lines.length*14+30,box.clientHeight)+'px';
+}
+new ResizeObserver(sizeEd).observe($('ed'));
+
+/* ---------- update / drawing ---------- */
+function update(){
+  renderHl();
+  if(sel&&sel.txt!==src.value){
+    const q=parse(src.value);
+    if(slock&&mode!=='select'&&last&&!q.empty&&!q.badRows.length&&q.W===last.W&&q.H===last.H)sel.txt=src.value;
+    else{sel=null;if(last)drawSheet()}
+  }
+  const p=parse(src.value);src.classList.remove('good','bad');
+  if(p.empty){st.className='status';st.textContent='Waiting for a sprite…';$('finfo').textContent='';return}
+  const pr=[];
+  if(p.badRows.length){const l=p.badRows.slice(0,4).map(([n,k])=>`row ${n} has ${k} (${k<p.W?(p.W-k)+' short':(k-p.W)+' extra'})`).join(', ');pr.push(`Incomplete: expected ${p.W} wide, but ${l}${p.badRows.length>4?` and ${p.badRows.length-4} more`:''}`)}
+  if(p.badChars.length){const[y,x,c]=p.badChars[0];pr.push(`Unknown character “${c}” at row ${y}, column ${x}${p.badChars.length>1?` (+${p.badChars.length-1} more)`:''}`)}
+  if(pr.length){src.classList.add('bad');st.className='status bad';st.innerHTML=pr.join('. ')+'. <span class="hint">Showing last complete version.</span>';return}
+  last=p;src.classList.add('good');
+  const n=NF(),fw=FW();if(cur>=n)cur=n-1;
+  const warn=p.W%fw?` · width isn’t a multiple of ${fw}, extra ${p.W%fw} columns are ignored`:'';
+  st.className='status '+(warn?'bad':'ok');st.textContent=`${p.W} × ${p.H} · ${n} frame${n>1?'s':''} of ${fw} × ${p.H}${warn}`;
+  $('finfo').textContent=`${n} frame${n>1?'s':''}`;
+  drawSheet();drawAnim();
+}
+function scaleFor(){
+  if($('fit').checked){const s=Math.max(1,Math.floor(Math.min(Math.max(160,stage.clientWidth-24)/last.W,Math.max(160,innerHeight*.45)/last.H)));$('zoom').value=Math.min(24,s);$('zv').textContent=s+'×';return s}
+  const s=+$('zoom').value;$('zv').textContent=s+'×';return s;
+}
+function drawSheet(alt){
+  if(!last)return;let P=alt||last;if(!alt&&sel&&sel.copy)P=moveView();const{W,H}=P,s=scaleFor(),fw=FW(),n=NF();
+  cv.width=W*s;cv.height=H*s;ctx.clearRect(0,0,cv.width,cv.height);
+  if($('onion').checked&&n>1){
+    const m=$('onionm').value,gh=[];
+    if(m!=='next'&&cur>0)gh.push([cur-1,'#ff5a5a']);
+    if(m!=='prev'&&cur<n-1)gh.push([cur+1,'#3fbf6a']);
+    ctx.globalAlpha=.4;
+    gh.forEach(([f,col])=>{ctx.fillStyle=col;P.rows.forEach((r,y)=>{for(let x=0;x<fw;x++){if(r[f*fw+x]!=='.')ctx.fillRect((cur*fw+x)*s,y*s,s,s)}})});
+    ctx.globalAlpha=1;
+  }
+  P.rows.forEach((r,y)=>{for(let x=0;x<W;x++){const c=COLORS[r[x]];if(c){ctx.fillStyle=c;ctx.fillRect(x*s,y*s,s,s)}}});
+  if($('grid').checked){
+    if(s>=6){ctx.strokeStyle='rgba(128,128,128,.3)';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<=W;x++){ctx.moveTo(x*s+.5,0);ctx.lineTo(x*s+.5,cv.height)}for(let y=0;y<=H;y++){ctx.moveTo(0,y*s+.5);ctx.lineTo(cv.width,y*s+.5)}ctx.stroke()}
+    ctx.strokeStyle='#4a7dff';ctx.lineWidth=2;ctx.beginPath();for(let f=1;f<n;f++){ctx.moveTo(f*fw*s,0);ctx.lineTo(f*fw*s,cv.height)}ctx.stroke();
+  }
+  if(n>1){ctx.strokeStyle='#ffb020';ctx.lineWidth=2;ctx.strokeRect(cur*fw*s+1,1,fw*s-2,cv.height-2)}
+  drawSel(s);
+}
+function drawAnim(){
+  if(!last)return;const fw=FW(),H=last.H,n=NF();
+  const s=Math.max(1,Math.floor(Math.min(320/fw,260/H)));av.width=fw*s;av.height=H*s;actx.clearRect(0,0,av.width,av.height);
+  if((cur+1)*fw<=last.W)last.rows.forEach((r,y)=>{for(let x=0;x<fw;x++){const c=COLORS[r[cur*fw+x]];if(c){actx.fillStyle=c;actx.fillRect(x*s,y*s,s,s)}}});
+  $('flab').textContent=`Frame ${cur+1} / ${n}`;
+}
+['fit','grid','onion','onionm'].forEach(i=>$(i).addEventListener('input',()=>drawSheet()));
+$('zoom').addEventListener('input',()=>{$('fit').checked=false;drawSheet()});
+addEventListener('resize',()=>{if($('fit').checked)drawSheet()});
+$('fw').addEventListener('input',update);
+
+/* ---------- history ---------- */
+const MAXH=101;let hist=[],hi=0,pending=false,snapT=0;
+const undoB=$('undo'),redoB=$('redo');
+function syncBtns(){undoB.disabled=!(pending||hi>0);redoB.disabled=!(hi<hist.length-1)}
+function snap(t){if(t===hist[hi])return;hist.length=hi+1;hist.push(t);if(hist.length>MAXH)hist.shift();hi=hist.length-1;syncBtns()}
+function flushSnap(){if(pending){clearTimeout(snapT);pending=false;snap(src.value)}}
+function go(d){flushSnap();const n=hi+d;if(n<0||n>=hist.length)return;hi=n;src.value=hist[hi];update();syncBtns()}
+undoB.onclick=()=>go(-1);redoB.onclick=()=>go(1);
+src.addEventListener('input',()=>{pending=true;clearTimeout(snapT);snapT=setTimeout(flushSnap,600);syncBtns();update()});
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||(e.target.tagName==='INPUT'))return;
+  const k=e.key.toLowerCase();if(k==='z'){e.preventDefault();go(e.shiftKey?1:-1)}else if(k==='y'){e.preventDefault();go(1)}
+});
+function setText(t){flushSnap();src.value=t;update();snap(t)}
+$('sample').onclick=()=>{$('fw').value=8;$('tf').value=3;cur=0;setText(SAMPLE)};
+$('clear').onclick=()=>{last=null;setText('');ctx.clearRect(0,0,cv.width,cv.height)};
+$('copy').onclick=async e=>{try{await navigator.clipboard.writeText(src.value);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy text',1200)}catch(_){src.select()}};
+
+/* ---------- frame tools ---------- */
+function xform(fn){
+  const p=parse(src.value);
+  if(p.empty||p.badRows.length||p.badChars.length){st.className='status bad';st.textContent='Fix the sprite first: every row needs the same width.';return false}
+  if(p.W%FW()){st.className='status bad';st.textContent=`The sheet width (${p.W}) isn’t a multiple of the frame width (${FW()}). Fix the frame width first.`;return false}
+  const out=fn(p.rows,p.W/FW(),FW());if(!out)return false;setText(out.join('\n'));return true;
+}
+function setCount(n){
+  return xform((r,N,fw)=>n>N?r.map(x=>x+'.'.repeat(fw*(n-N))):n<N?r.map(x=>x.slice(0,n*fw)):null);
+}
+$('setn').onclick=()=>{const n=Math.max(1,Math.min(64,+$('tf').value||1));setCount(n)};
+$('cp').onclick=()=>{
+  const a=(+$('cf').value||0)-1,b=(+$('ct').value||0)-1;
+  xform((r,N,fw)=>{
+    if(a<0||b<0||a>=N||b>=N||a===b){st.className='status bad';st.textContent=`Choose two different frames between 1 and ${N}.`;return null}
+    cur=b;return r.map(x=>x.slice(0,b*fw)+x.slice(a*fw,a*fw+fw)+x.slice(b*fw+fw));
+  });
+};
+src.addEventListener('paste',()=>setTimeout(()=>{
+  const p=parse(src.value);if(p.empty||p.badRows.length||p.badChars.length)return;
+  if(p.W%FW()){$('fw').value=p.W;update()}
+  const n=Math.max(1,Math.min(64,+$('tf').value||1));
+  if($('auto').checked&&p.W===FW()&&n>1)setCount(n);
+},0));
+
+/* ---------- animation sampler ---------- */
+function play(on){
+  clearInterval(timer);timer=0;$('play').textContent=on?'❚❚ Pause':'▶ Play';
+  if(on)timer=setInterval(()=>{if(last){cur=(cur+1)%NF();drawAnim();drawSheet()}},1000/+$('fps').value);
+}
+$('play').onclick=()=>play(!timer);
+$('fps').addEventListener('input',()=>{$('fv').textContent=$('fps').value+' fps';if(timer)play(true)});
+const step=d=>{if(!last)return;play(false);cur=(cur+d+NF())%NF();drawAnim();drawSheet()};
+$('prevf').onclick=()=>step(-1);$('nextf').onclick=()=>step(1);
+
+/* ---------- painting ---------- */
+const BASE=[['#','#111111'],['g','#6b6b6b'],['l','#b4b4b0'],['o','#f2f2ee']],KEY='animPaletteV1',swrow=$('swrow');
+let custom=[];
+const okChar=c=>typeof c==='string'&&c.length===1&&c!=='.'&&!/\s/.test(c);
+function normHex(h){h=String(h).trim().replace(/^#/,'');if(/^[0-9a-f]{3}$/i.test(h))h=h.split('').map(x=>x+x).join('');return /^[0-9a-f]{6}$/i.test(h)?'#'+h.toLowerCase():null}
+const savePal=()=>{try{localStorage.setItem(KEY,JSON.stringify(custom))}catch(_){}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(s))s.forEach(c=>{const hx=c&&normHex(c.hex);if(c&&okChar(c.ch)&&hx&&!COLORS[c.ch]){custom.push({ch:c.ch,hex:hx});COLORS[c.ch]=hx}})}catch(_){}
+function renderPal(){
+  swrow.innerHTML='';
+  const mk=(ch,hex,rm)=>{
+    const w=document.createElement('span');w.className='swc';
+    const b=document.createElement('button');b.className='sw'+(ch==='.'?' tr':'')+(tool===ch?' on':'');
+    b.textContent=ch;b.title=ch==='.'?'Transparent (.)':ch+'  '+hex;
+    if(hex){b.style.background=hex;b.style.color=lumOf(hex)>140?'#111111':'#f2f2ee'}
+    b.onclick=()=>chooseColor(ch);w.appendChild(b);
+    if(rm){const x=document.createElement('button');x.className='x';x.textContent='×';x.title='Remove this colour';x.onclick=()=>{custom=custom.filter(c=>c.ch!==ch);delete COLORS[ch];if(tool===ch)tool='#';savePal();renderPal();update()};w.appendChild(x)}
+    swrow.appendChild(w);
+  };
+  BASE.forEach(([c,h])=>mk(c,h));mk('.',null);custom.forEach(c=>mk(c.ch,c.hex,true));
+  renderSc();
+}
+swrow.addEventListener('wheel',e=>{if(swrow.scrollWidth>swrow.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();swrow.scrollLeft+=e.deltaY}},{passive:false});
+const addbox=$('addbox'),nc=$('nc'),nh=$('nh'),np=$('np'),nerr=$('nerr');
+$('addc').onclick=()=>{addbox.hidden=!addbox.hidden;nerr.textContent='';if(!addbox.hidden)nc.focus()};
+np.oninput=()=>{nh.value=np.value};nh.oninput=()=>{const h=normHex(nh.value);if(h)np.value=h};
+$('ncancel').onclick=()=>{addbox.hidden=true};
+$('nadd').onclick=()=>{
+  const ch=nc.value,hex=normHex(nh.value);let err='';
+  if(!okChar(ch))err='Enter one visible character (not a space or “.”).';
+  else if(COLORS[ch])err='“'+ch+'” is already used.';
+  else if(!hex)err='Enter a hex code like #c0392b.';
+  if(err){nerr.textContent=err;return}
+  custom.push({ch,hex});COLORS[ch]=hex;savePal();tool=ch;nc.value='';nerr.textContent='';addbox.hidden=true;
+  renderPal();swrow.scrollLeft=swrow.scrollWidth;update();
+};
+addbox.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('nadd').click()}else if(e.key==='Escape')addbox.hidden=true});
+const pxAt=e=>{const r=cv.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*last.W),Math.floor((e.clientY-r.top)/r.height*last.H)]};
+function setPx(x,y){for(let j=Math.max(0,y-br);j<=Math.min(last.H-1,y+br);j++)for(let i=Math.max(0,x-br);i<=Math.min(last.W-1,x+br);i++){const r=rows[j];if(r[i]!==tool&&!(lock&&(tool==='.'||r[i]==='.'))&&inMask(i,j)){rows[j]=r.slice(0,i)+tool+r.slice(i+1);dirty=true}}}
+function commit(){if(dirty){dirty=false;src.value=rows.join('\n');update()}}
+function floodFill(x,y){
+  if(x<0||y<0||x>=last.W||y>=last.H)return;
+  const t=rows[y][x];if(t===tool||(lock&&(t==='.'||tool==='.'))||!inMask(x,y))return;
+  const fw=FW(),x0=Math.floor(x/fw)*fw,x1=Math.min(last.W,x0+fw),H=last.H,g=rows.map(r=>r.split('')),stack=[[x,y]];
+  while(stack.length){const[cx,cy]=stack.pop();if(cx<x0||cx>=x1||cy<0||cy>=H||g[cy][cx]!==t||!inMask(cx,cy))continue;g[cy][cx]=tool;stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1])}
+  rows=g.map(r=>r.join(''));dirty=true;
+}
+/* ---------- tools: modes, brush, selection ---------- */
+const modes=document.querySelectorAll('.mode'),bo=$('bo'),bs=$('bs'),bv=$('bv');
+function hideBrush(){bo.style.display='none'}
+function clearSel(){if(sel||mq||mv){sel=mq=mv=null;if(last)drawSheet()}}
+function setMode(m){mode=m;modes.forEach(b=>b.classList.toggle('on',b.dataset.m===m));cv.style.cursor=m==='fill'?'cell':'crosshair';if(sel)sel.copy=false;if(slock&&sel&&m!=='select'){if(last)drawSheet()}else clearSel();hideBrush();syncSel()}
+modes.forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+function chooseColor(ch){tool=ch;if(mode==='select'||mode==='pick')setMode('paint');else if(!(slock&&sel))clearSel();renderPal()}
+function setBrush(n){br=Math.max(0,Math.min(10,n));bs.value=br;bv.textContent=(2*br+1)+'×'+(2*br+1)}
+bs.oninput=()=>setBrush(+bs.value);
+const lockb=$('lockb');function setLock(v){lock=v;lockb.classList.toggle('on',v)}lockb.onclick=()=>setLock(!lock);
+function showBrush(x,y){
+  if(mode!=='paint'||!last){hideBrush();return}
+  const s=cv.width/last.W,x0=Math.max(0,x-br),y0=Math.max(0,y-br),x1=Math.min(last.W-1,x+br),y1=Math.min(last.H-1,y+br);
+  if(x1<x0||y1<y0){hideBrush();return}
+  Object.assign(bo.style,{display:'block',left:x0*s+'px',top:y0*s+'px',width:(x1-x0+1)*s+'px',height:(y1-y0+1)*s+'px'});
+}
+function selSet(){if(!sel.set)sel.set=new Set(sel.cells.map(c=>c.y*65536+c.x));return sel.set}
+function inSel(x,y){if(!sel)return false;if(sel.irr)return selSet().has(y*65536+x);return x>=sel.x&&x<sel.x+sel.w&&y>=sel.y&&y<sel.y+sel.h}
+function inMask(x,y){return !(slock&&sel&&mode!=='select')||inSel(x,y)}
+function wandSel(X,Y){
+  const t=last.rows[Y]&&last.rows[Y][X];if(!t||t==='.')return null;
+  const W=last.W,H=last.H,fw=FW(),fx0=Math.floor(X/fw)*fw,fx1=Math.min(W,fx0+fw),seen=new Uint8Array(W*H),stk=[[X,Y]],cells=[];let x0=X,x1=X,y0=Y,y1=Y;
+  while(stk.length){const[x,y]=stk.pop();if(x<fx0||y<0||x>=fx1||y>=H||seen[y*W+x]||last.rows[y][x]!==t)continue;
+    seen[y*W+x]=1;cells.push({x,y,c:t});x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);stk.push([x+1,y],[x-1,y],[x,y+1],[x,y-1])}
+  return{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1,cells,dx:0,dy:0,txt:src.value,irr:true};
+}
+function cellsIn(rs,x0,y0,x1,y1){const o=[];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(rs[y][x]!=='.')o.push({x,y,c:rs[y][x]});return o}
+function moveView(){
+  const g=last.rows.map(r=>r.split(''));
+  if(!sel.copy)sel.cells.forEach(c=>g[c.y][c.x]='.');
+  sel.cells.forEach(c=>{const nx=c.x+sel.dx,ny=c.y+sel.dy;if(nx>=0&&ny>=0&&nx<last.W&&ny<last.H)g[ny][nx]=c.c});
+  return{W:last.W,H:last.H,rows:g.map(r=>r.join(''))};
+}
+function drawSel(s){
+  syncSel();
+  const R=mq?{x:Math.min(mq.x0,mq.x1),y:Math.min(mq.y0,mq.y1),w:Math.abs(mq.x1-mq.x0)+1,h:Math.abs(mq.y1-mq.y0)+1}:sel?{x:sel.x+sel.dx,y:sel.y+sel.dy,w:sel.w,h:sel.h}:null;
+  if(!R)return;
+  ctx.save();
+  if(sel&&!mq&&sel.irr){ctx.fillStyle='rgba(74,125,255,.3)';sel.cells.forEach(c=>ctx.fillRect((c.x+sel.dx)*s,(c.y+sel.dy)*s,s,s))}
+  else{ctx.fillStyle='rgba(74,125,255,.15)';ctx.fillRect(R.x*s,R.y*s,R.w*s,R.h*s)}
+  ctx.lineWidth=2;ctx.strokeStyle='#4a7dff';ctx.setLineDash([6,4]);ctx.strokeRect(R.x*s+1,R.y*s+1,R.w*s-2,R.h*s-2);ctx.restore();
+}
+const selMir=$('selMir'),selCopy=$('selCopy'),wandB=$('wandB'),slockB=$('slockB');
+wandB.onclick=()=>{wand=!wand;wandB.classList.toggle('on',wand)};
+slockB.onclick=()=>{slock=!slock;slockB.classList.toggle('on',slock)};
+function syncSel(){const o=mode!=='select';selMir.disabled=selCopy.disabled=!sel||o;wandB.disabled=slockB.disabled=o;selCopy.classList.toggle('on',!!(sel&&sel.copy))}
+selMir.onclick=()=>{
+  if(!sel||mv||mq)return;
+  const x0=sel.x,x1=sel.x+sel.w-1,flip=c=>({x:x0+x1-c.x,y:c.y,c:c.c});
+  if(sel.copy){sel.cells=sel.cells.map(flip);sel.set=null;drawSheet();return}
+  flushSnap();
+  const g=last.rows.map(r=>r.split(''));
+  sel.cells.forEach(c=>g[c.y][c.x]='.');
+  const cells=sel.cells.map(flip);cells.forEach(c=>g[c.y][c.x]=c.c);
+  const txt=g.map(r=>r.join('')).join('\n');
+  src.value=txt;sel.cells=cells;sel.set=null;sel.txt=txt;update();snap(txt);
+};
+selCopy.onclick=()=>{if(!sel||mv||mq)return;sel.copy=true;drawSheet()};
+function endMarquee(){
+  const m=mq;mq=null;
+  const cl=(v,n)=>Math.min(n-1,Math.max(0,v)),x0=cl(Math.min(m.x0,m.x1),last.W),x1=cl(Math.max(m.x0,m.x1),last.W),y0=cl(Math.min(m.y0,m.y1),last.H),y1=cl(Math.max(m.y0,m.y1),last.H);
+  const cells=cellsIn(last.rows,x0,y0,x1,y1);
+  sel=cells.length?{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1,cells,dx:0,dy:0,txt:src.value}:null;
+  drawSheet();
+}
+function endMove(cancel){
+  mv=null;const dx=sel.dx,dy=sel.dy,irr=sel.irr;
+  if(cancel||(!dx&&!dy)){sel.dx=sel.dy=0;drawSheet();return}
+  const v=moveView(),txt=v.rows.join('\n'),
+    x0=Math.max(0,sel.x+dx),y0=Math.max(0,sel.y+dy),x1=Math.min(v.W-1,sel.x+dx+sel.w-1),y1=Math.min(v.H-1,sel.y+dy+sel.h-1),
+    cells=sel.cells.map(c=>({x:c.x+dx,y:c.y+dy,c:c.c})).filter(c=>c.x>=0&&c.y>=0&&c.x<v.W&&c.y<v.H);
+  flushSnap();src.value=txt;
+  sel=cells.length?{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1,cells,dx:0,dy:0,txt,irr}:null;
+  update();snap(txt);
+}
+cv.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!last)return;
+  const[X,Y]=pxAt(e);
+  if(mode==='pick'){const ch=last.rows[Y]&&last.rows[Y][X];if(ch){tool=ch;setMode('paint');renderPal()}return}
+  if(src.classList.contains('bad')){st.className='status bad';st.textContent='Fix the text first (every row needs the same width) before painting.';return}
+  e.preventDefault();cv.setPointerCapture(e.pointerId);flushSnap();
+  const f=Math.floor(X/FW());if(f>=0&&f<NF()&&f!==cur){cur=f;drawAnim();drawSheet()}
+  if(mode==='select'){
+    if(inSel(X,Y)){mv={x:X,y:Y};sel.dx=sel.dy=0}else if(wand){sel=wandSel(X,Y)}else{sel=null;mq={x0:X,y0:Y,x1:X,y1:Y}}
+    drawSheet();return;
+  }
+  rows=last.rows.slice();[px,py]=[X,Y];
+  if(mode==='fill'){floodFill(px,py);commit();snap(src.value);rows=null;return}
+  setPx(px,py);commit();painting=true;
+});
+cv.addEventListener('pointermove',e=>{
+  if(!last)return;
+  const[x,y]=pxAt(e);
+  if(mq){mq.x1=x;mq.y1=y;drawSheet();return}
+  if(mv){sel.dx=x-mv.x;sel.dy=y-mv.y;drawSheet(moveView());return}
+  if(mode==='select')cv.style.cursor=inSel(x,y)?'move':'crosshair';
+  showBrush(x,y);
+  if(!painting||!rows)return;
+  const n=Math.max(Math.abs(x-px),Math.abs(y-py),1);
+  for(let i=1;i<=n;i++)setPx(Math.round(px+(x-px)*i/n),Math.round(py+(y-py)*i/n));
+  px=x;py=y;commit();
+});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,()=>{
+  if(mq){endMarquee();return}
+  if(mv){endMove(t==='pointercancel');return}
+  if(painting)snap(src.value);painting=false;rows=null}));
+cv.addEventListener('pointerleave',hideBrush);
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!(sel||mq||mv))return;
+  if(mv){mv=null;sel.dx=sel.dy=0;drawSheet()}else{mq=null;sel=null;if(last)drawSheet()}
+});
+
+/* ---------- configurable shortcuts ---------- */
+const SCKEY='animShortcutsV1',
+ACTS=[['paint','Paint'],['fill','Fill'],['select','Select'],['pick','Eyedropper'],['up','Brush larger'],['dn','Brush smaller'],['lock','Alpha lock'],['c0','Color slot 1'],['c1','Color slot 2'],['c2','Color slot 3'],['c3','Color slot 4']],
+DEFK={paint:'b',fill:'f',select:'s',pick:'e',up:'+',dn:'-',lock:'a',c0:'',c1:'',c2:'',c3:''};
+let keys={...DEFK},cols=['','','',''],capT=null;
+const normKey=k=>k.length===1&&!/\s/.test(k)?k.toLowerCase():null,disp=k=>k?k.toUpperCase():'—';
+try{const j=JSON.parse(localStorage.getItem(SCKEY)||'null');if(j&&j.keys){const seen=new Set();
+  ACTS.forEach(([id])=>{const raw=j.keys[id],k=typeof raw==='string'?normKey(raw):raw===undefined?normKey(DEFK[id]):null;keys[id]=k&&!seen.has(k)?k:'';if(keys[id])seen.add(k)});
+  if(Array.isArray(j.cols))cols=[0,1,2,3].map(i=>typeof j.cols[i]==='string'?j.cols[i]:'')}}catch(_){}
+function saveSc(){try{localStorage.setItem(SCKEY,JSON.stringify({keys,cols}))}catch(_){}}
+const scbox=$('scbox'),scl=$('scl'),scm=$('scm');
+function scMsg(t){scm.textContent=t}
+function renderSc(){
+  const nc=cols.map(c=>c===''||c==='.'||COLORS[c]?c:'');
+  if(nc.join('\u0001')!==cols.join('\u0001')){cols=nc;saveSc()}
+  modes.forEach(b=>{const a=ACTS.find(x=>x[0]===b.dataset.m);b.textContent=a[1]+(keys[a[0]]?' ('+disp(keys[a[0]])+')':'')});
+  lockb.textContent='Alpha lock'+(keys.lock?' ('+disp(keys.lock)+')':'');
+  scl.innerHTML='';
+  ACTS.forEach(([id,name])=>{
+    const row=document.createElement('div');row.className='scr';
+    const lb=document.createElement('span');lb.textContent=name;row.appendChild(lb);
+    const box=document.createElement('span');box.className='scc';
+    if(id[0]==='c'){
+      const i=+id[1],dd=document.createElement('select');dd.setAttribute('aria-label',name+' colour');
+      ['','.',...Object.keys(COLORS)].forEach(ch=>{const o=document.createElement('option');o.value=ch;o.textContent=ch===''?'none':ch==='.'?'. (transparent)':ch+'  '+COLORS[ch];dd.appendChild(o)});
+      dd.value=cols[i];dd.onchange=()=>{cols[i]=dd.value;saveSc()};box.appendChild(dd);
+    }
+    const kb=document.createElement('button');kb.className='key'+(capT===id?' on':'');
+    kb.textContent=capT===id?'press a key…':disp(keys[id]);kb.title='Click, then press the new key';
+    kb.onclick=()=>{capT=id;scMsg('Press a key. Esc cancels, Backspace clears.');renderSc()};
+    box.appendChild(kb);row.appendChild(box);scl.appendChild(row);
+  });
+}
+function runAct(id){
+  if(id==='up')setBrush(br+1);else if(id==='dn')setBrush(br-1);else if(id==='lock')setLock(!lock);
+  else if(id[0]==='c'){const ch=cols[+id[1]];if(ch&&(ch==='.'||COLORS[ch]))chooseColor(ch)}
+  else if(mode!==id)setMode(id);
+}
+$('scbtn').onclick=()=>{scbox.hidden=!scbox.hidden;capT=null;scMsg('');renderSc()};
+$('screset').onclick=()=>{keys={...DEFK};cols=['','','',''];capT=null;scMsg('');saveSc();renderSc()};
+document.addEventListener('keydown',e=>{
+  if(!capT)return;
+  e.preventDefault();e.stopPropagation();
+  if(['Shift','Control','Alt','Meta','CapsLock'].includes(e.key))return;
+  const id=capT;
+  if(e.key==='Escape'){capT=null;scMsg('');renderSc();return}
+  if(e.key==='Backspace'||e.key==='Delete')keys[id]='';
+  else{
+    const k=normKey(e.key);
+    if(e.ctrlKey||e.metaKey||e.altKey||!k){scMsg('Use a single key (no combinations).');return}
+    const o=ACTS.find(a=>a[0]!==id&&keys[a[0]]===k);
+    if(o){scMsg('“'+disp(k)+'” is already used by '+o[1]+'.');return}
+    keys[id]=k;
+  }
+  capT=null;scMsg('');saveSc();renderSc();
+},true);
+document.addEventListener('keydown',e=>{
+  if(capT||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target.closest&&e.target.closest('textarea,select,input:not([type=range]):not([type=checkbox])'))return;
+  const k=normKey(e.key),a=k&&ACTS.find(a=>keys[a[0]]===k);
+  if(a){e.preventDefault();runAct(a[0])}
+});
+
+/* ---------- new blank sheet ---------- */
+$('newb').onclick=()=>{
+  const f=(el,mx)=>{const n=Math.min(mx,Math.max(1,Math.floor(+el.value)||1));el.value=n;return n};
+  const w=f($('bw'),256),h=f($('bh'),256),n=f($('bn'),64);
+  $('fw').value=w;$('tf').value=n;cur=0;
+  setText(Array(h).fill('.'.repeat(w*n)).join('\n'));
+};
+
+
+/* ---------- PNG export ---------- */
+let dlApi=null;
+if(window.claude&&claude.use)claude.use('downloads').then(d=>{dlApi=d;if(d)$('dlbox').hidden=false}).catch(()=>{});
+async function exportPng(x0,w,name){
+  if(!last||!dlApi)return;
+  if(src.classList.contains('bad')){st.className='status bad';st.textContent='Fix the text first so the download matches a complete sprite.';return}
+  const s=+$('exp').value,c=document.createElement('canvas');c.width=w*s;c.height=last.H*s;const g=c.getContext('2d');
+  last.rows.forEach((r,y)=>{for(let x=0;x<w;x++){const col=COLORS[r[x0+x]];if(col){g.fillStyle=col;g.fillRect(x*s,y*s,s,s)}}});
+  const blob=await new Promise(res=>c.toBlob(res,'image/png'));
+  try{await dlApi.save({filename:name,data:blob})}catch(err){if(!err||err.code!=='declined'){st.className='status bad';st.textContent='Download failed ('+((err&&err.code)||'error')+').'}}
+}
+$('dl').onclick=()=>last&&exportPng(0,last.W,`sheet-${last.W}x${last.H}.png`);
+$('dlf').onclick=()=>last&&exportPng(cur*FW(),FW(),`frame-${cur+1}-${FW()}x${last.H}.png`);
+
+renderPal();src.value=SAMPLE;$('fw').value=8;$('tf').value=3;update();hist=[SAMPLE];hi=0;syncBtns();
+</script>
+</body>
+</html>
